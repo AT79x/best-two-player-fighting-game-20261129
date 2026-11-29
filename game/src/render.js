@@ -170,6 +170,40 @@ function drawStage(ctx, t) {
   disc(ctx, 1062, 98, 10, '#e8d5ae');
   disc(ctx, 1098, 126, 7, '#e8d5ae');
 
+  // Far layer: a dark kampung skyline — rooftops, a small tower and lit
+  // windows — so the arena has depth behind the stalls.
+  ctx.fillStyle = '#1d1636';
+  const roofs = [
+    [0, 430, 180, 60], [170, 452, 150, 38], [310, 420, 130, 70],
+    [430, 448, 170, 42], [590, 425, 140, 65], [720, 450, 160, 40],
+    [870, 428, 150, 62], [1010, 448, 140, 42], [1140, 420, 140, 70],
+  ];
+  for (const [rx, ry, rw] of roofs) {
+    ctx.fillRect(rx, ry, rw, FLOOR_Y - ry);
+    // Pitched roof cap.
+    ctx.beginPath();
+    ctx.moveTo(rx - 6, ry);
+    ctx.lineTo(rx + rw / 2, ry - 16);
+    ctx.lineTo(rx + rw + 6, ry);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // A small tower with a pointed roof, centre-left of the moon.
+  ctx.fillRect(700, 392, 26, FLOOR_Y - 392);
+  ctx.beginPath();
+  ctx.moveTo(694, 392);
+  ctx.lineTo(713, 366);
+  ctx.lineTo(732, 392);
+  ctx.closePath();
+  ctx.fill();
+  // Lit windows, warm and sparse.
+  ctx.fillStyle = 'rgba(255,176,32,0.75)';
+  for (let i = 0; i < 16; i++) {
+    const wx = (i * 173 + 60) % 1240;
+    const wy = 440 + ((i * 53) % 36);
+    ctx.fillRect(wx, wy, 7, 9);
+  }
+
   // Rooftops and stall awnings, left and right.
   drawStall(ctx, 30, 470, 250, '#c94f43', '#f4e8d0');
   drawStall(ctx, 1000, 470, 250, '#2e7d6b', '#f4e8d0');
@@ -334,6 +368,13 @@ function drawFighter(ctx, f, t) {
   ctx.save();
   ctx.translate(f.x, f.y);
   ctx.scale(f.facing, 1);
+  // Fighters are drawn ~40% larger than the first build so they dominate
+  // the frame like the standout entries do. Every local coordinate below
+  // is in the old scale; this single transform scales the whole body,
+  // and BODY_HEIGHT / BODY_HALF_WIDTH in config.js grew by the same
+  // factor, so the drawn body and the hitboxes stay in agreement.
+  const S = 1.4;
+  ctx.scale(S, S);
 
   // KO: lying flat on the floor, head away from the opponent.
   if (f.state === 'ko') {
@@ -366,6 +407,15 @@ function drawFighter(ctx, f, t) {
   const kickX = p.legReach * 74;
   const kickY = -70 - p.legReach * 46;
   if (p.legReach > 0.05) {
+    // Motion trail: two fading ghosts of the leg at shorter reaches,
+    // so a fast kick reads as a streak in screenshots.
+    for (const [ghostReach, alpha] of [[0.45, 0.16], [0.7, 0.28]]) {
+      const gx = p.legReach * ghostReach * 74;
+      const gy = -70 - p.legReach * ghostReach * 46;
+      ctx.globalAlpha = alpha;
+      limb(ctx, 0, hipY, 26, hipY + 34, gx, gy, 12, def.pants);
+      ctx.globalAlpha = 1;
+    }
     limb(ctx, 0, hipY, 26, hipY + 34, kickX, kickY, 12, def.pants);
     shoe(ctx, kickX, kickY, def.pants);
   } else {
@@ -386,6 +436,14 @@ function drawFighter(ctx, f, t) {
   } else if (p.armReach > 0.05) {
     const reachX = 22 + p.armReach * 62;
     const reachY = shoulderY + 16 - p.armReach * 8;
+    // Motion trail: fading ghosts of the punching arm.
+    for (const [ghostReach, alpha] of [[0.45, 0.16], [0.7, 0.28]]) {
+      const gx = 22 + p.armReach * ghostReach * 62;
+      const gy = shoulderY + 16 - p.armReach * ghostReach * 8;
+      ctx.globalAlpha = alpha;
+      limb(ctx, 4, shoulderY + 8, 14, shoulderY + 12, gx, gy, 10, def.cloth);
+      ctx.globalAlpha = 1;
+    }
     limb(ctx, 4, shoulderY + 8, 14, shoulderY + 12, reachX, reachY, 10, def.cloth);
     fist(ctx, reachX, reachY, 8, def.skin);
   } else if (f.state === 'block') {
@@ -433,23 +491,62 @@ function shade(hex) {
   return `rgb(${r},${g},${b})`;
 }
 
+// ---- foreground ----------------------------------------------------------
+
+// A frame around the fight, drawn after the fighters so it reads as
+// being in front of the scene: a dark stall-roof beam across the very
+// top, with two paper lanterns hanging at the far left and right.
+// Kept clear of the HUD (bars end at y 66, names at y 96) and of the
+// fighters, whose heads never rise above y ~350.
+function drawForeground(ctx, t) {
+  // Roof beam.
+  ctx.fillStyle = '#0e0a14';
+  ctx.fillRect(0, 0, VIEW.w, 16);
+  ctx.fillStyle = '#ffb020';
+  ctx.fillRect(0, 16, VIEW.w, 2);
+  // Hanging lanterns at the edges.
+  for (const [lx, lc] of [[60, '#ff5a5a'], [1220, '#ffb020']]) {
+    const sway = Math.sin(t / 30 + lx) * 4;
+    ctx.strokeStyle = '#0c0c14';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lx, 18);
+    ctx.lineTo(lx + sway, 128);
+    ctx.stroke();
+    ctx.globalAlpha = 0.3;
+    disc(ctx, lx + sway, 148, 22, lc);
+    ctx.globalAlpha = 1;
+    disc(ctx, lx + sway, 148, 12, lc);
+    ctx.fillStyle = 'rgba(20,20,28,0.6)';
+    ctx.fillRect(lx + sway - 12, 144, 24, 2);
+    ctx.fillRect(lx + sway - 12, 152, 24, 2);
+  }
+}
+
 // ---- particles -----------------------------------------------------------
 
 function drawParticles(ctx, match) {
   for (const pt of match.particles) {
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
     if (pt.kind === 'spark') {
-      // A four-point star burst.
-      const s = pt.size * 2;
+      // Heavy hits (kick, KO) burst bigger and brighter; light hits
+      // and blocks stay small.
+      const mag = pt.heavy ? 1.8 : 1;
+      const s = pt.size * 3 * mag;
+      if (pt.heavy) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife) * 0.35;
+        disc(ctx, pt.x, pt.y, s * 1.6, pt.color);
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      }
       ctx.strokeStyle = pt.color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(pt.x - s, pt.y);
       ctx.lineTo(pt.x + s, pt.y);
       ctx.moveTo(pt.x, pt.y - s);
       ctx.lineTo(pt.x, pt.y + s);
       ctx.stroke();
-      disc(ctx, pt.x, pt.y, pt.size * 0.7, '#ffffff');
+      disc(ctx, pt.x, pt.y, pt.size * 0.9 * mag, '#ffffff');
     } else {
       disc(ctx, pt.x, pt.y, pt.size, pt.color);
     }
@@ -539,6 +636,7 @@ export function drawTitle(ctx, t) {
   drawStage(ctx, t);
   ctx.fillStyle = 'rgba(10,10,20,0.62)';
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  drawForeground(ctx, t);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd23e';
@@ -649,6 +747,7 @@ export function drawFrame(ctx, match, screen, t) {
   }
   for (const f of match.fighters) drawFighter(ctx, f, t);
   drawParticles(ctx, match);
+  drawForeground(ctx, t);
   drawHUD(ctx, match);
   drawBanner(ctx, match);
   if (screen === 'pause') drawPause(ctx);

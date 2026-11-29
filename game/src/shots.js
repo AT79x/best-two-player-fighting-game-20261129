@@ -32,8 +32,10 @@ export function stageShot(name) {
 
   if (name === 'fight') {
     // Mid-fight: Wulan's kick is out, Rangga is about to eat it.
-    a.x = 520; a.health = 64;
-    b.x = 640; b.health = 78;
+    // Centres 170 apart: her extended foot (tip ~126 from her centre)
+    // just touches his chest (front edge 48 from his centre).
+    a.x = 500; a.health = 64;
+    b.x = 670; b.health = 78;
     b.state = 'kick';
     b.attack = 'kick';
     b.stateT = 11; // inside the active window: leg fully out
@@ -46,7 +48,7 @@ export function stageShot(name) {
   if (name === 'ko') {
     // The knockout: Wulan is down, Rangga stands over her, K.O. banner.
     a.x = 560; a.health = 41; a.wins = 1;
-    b.x = 700; b.health = 0;
+    b.x = 745; b.health = 0;
     b.state = 'ko';
     b.facing = 1;
     a.facing = 1;
@@ -56,14 +58,14 @@ export function stageShot(name) {
     match.roundWinner = a;
     match.phase = 'roundEnd';
     match.timerFrames = 23 * 60; // the clock stopped at 0:23 when the KO landed
-    burst(match, 660, FLOOR_Y - 120, '#ffd23e');
+    burst(match, 665, FLOOR_Y - 150, '#ffd23e');
     return { match, screen: 'fight', t: 200 };
   }
 
   if (name === 'block') {
     // Rangga holds his guard against Wulan's kick: the blue block spark.
-    a.x = 540; a.health = 82;
-    b.x = 660; b.health = 88;
+    a.x = 520; a.health = 82;
+    b.x = 690; b.health = 88;
     a.state = 'block';
     a.blockFlash = 8;
     b.state = 'kick';
@@ -72,7 +74,7 @@ export function stageShot(name) {
     b.facing = -1;
     a.facing = 1;
     match.timerFrames = 51 * 60;
-    burst(match, 590, FLOOR_Y - 120, '#9fd8ff');
+    burst(match, 572, FLOOR_Y - 170, '#9fd8ff');
     return { match, screen: 'fight', t: 140 };
   }
 

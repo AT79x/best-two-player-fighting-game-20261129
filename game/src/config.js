@@ -16,29 +16,29 @@ export const ROUNDS_TO_WIN = 2; // best of three
 export const MOVES = {
   jab: {
     startup: 4, active: 3, recovery: 7,
-    range: 88, damage: 6, hitstop: 3,
+    range: 123, damage: 6, hitstop: 3,
     knockback: 3.2, hitstun: 13, blockstun: 8,
   },
   kick: {
     startup: 9, active: 4, recovery: 13,
-    range: 132, damage: 11, hitstop: 5,
+    range: 185, damage: 11, hitstop: 5,
     knockback: 7.5, hitstun: 19, blockstun: 12,
   },
   sweep: { // crouch + kick: low, long, trips a standing guard for chip only
     startup: 8, active: 4, recovery: 15,
-    range: 122, damage: 8, hitstop: 4,
+    range: 171, damage: 8, hitstop: 4,
     knockback: 5.5, hitstun: 16, blockstun: 10,
   },
   jumpKick: { // any attack while airborne
     startup: 0, active: 99, recovery: 8,
-    range: 104, damage: 9, hitstop: 4,
+    range: 146, damage: 9, hitstop: 4,
     knockback: 6.5, hitstun: 17, blockstun: 11,
   },
 };
 
 export const CHIP_DAMAGE = 1; // what a blocked hit still takes off
-export const BODY_HALF_WIDTH = 34; // half the width of a fighter's body box
-export const BODY_HEIGHT = 168; // standing height, feet to head
+export const BODY_HALF_WIDTH = 48; // half the width of a fighter's body box
+export const BODY_HEIGHT = 235; // standing height, feet to head
 
 export const FIGHTERS = [
   {

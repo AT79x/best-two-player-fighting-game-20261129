@@ -71,7 +71,7 @@ function resetRound(match) {
 
 // ---- particles -----------------------------------------------------------
 
-function spawnSparks(match, x, y, kind) {
+function spawnSparks(match, x, y, kind, heavy = false) {
   const n = kind === 'block' ? 8 : 14;
   for (let i = 0; i < n; i++) {
     const a = match.rng() * Math.PI * 2;
@@ -80,9 +80,9 @@ function spawnSparks(match, x, y, kind) {
       x, y,
       vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1,
       life: 10 + match.rng() * 10, maxLife: 20,
-      size: 2 + match.rng() * 3,
+      size: heavy ? 4 + match.rng() * 4 : 2 + match.rng() * 3,
       color: kind === 'block' ? '#9fd8ff' : pick(match.rng, ['#ffd23e', '#ff9d2e', '#fff3b0']),
-      kind: 'spark',
+      kind: 'spark', heavy,
     });
   }
 }
@@ -205,7 +205,7 @@ function resolveHit(match, attacker, foe, move) {
     foe.vx = attacker.facing * move.knockback;
     match.hitstop = move.hitstop;
     match.shake = Math.min(10, move.damage);
-    spawnSparks(match, midX, midY, 'hit');
+    spawnSparks(match, midX, midY, 'hit', move.damage >= 11);
     if (move.damage >= 11) sfx.kick();
     else sfx.punch();
   }
