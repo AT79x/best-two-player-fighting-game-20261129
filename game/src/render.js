@@ -27,6 +27,116 @@ function rect(ctx, x, y, w, h, color) {
   ctx.fillRect(x, y, w, h);
 }
 
+function light(hex, amt) {
+  // Lighten a hex colour for highlights.
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, ((n >> 16) & 255) + amt);
+  const g = Math.min(255, ((n >> 8) & 255) + amt);
+  const b = Math.min(255, (n & 255) + amt);
+  return `rgb(${r},${g},${b})`;
+}
+
+// A two-segment limb (upper + lower) with round joints.
+function limb(ctx, x1, y1, x2, y2, x3, y3, w, color) {
+  line(ctx, x1, y1, x2, y2, w, color);
+  line(ctx, x2, y2, x3, y3, Math.max(6, w - 2), color);
+  disc(ctx, x2, y2, w / 2, color);
+}
+
+// A clenched fist: skin disc with a knuckle highlight.
+function fist(ctx, x, y, r, skin) {
+  disc(ctx, x, y, r, skin);
+  disc(ctx, x - r * 0.3, y - r * 0.3, r * 0.45, light(skin, 30));
+}
+
+// A simple shoe: dark sole + coloured upper.
+function shoe(ctx, x, y, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x + 4, y - 4, 12, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1c1c22';
+  ctx.fillRect(x - 8, y - 2, 24, 4);
+}
+
+// The fighter's head: neck, hair, sash headband with knot and tails,
+// brow, eye, nose and mouth. Drawn at (6, headY) in fighter space.
+// eyesOpen=false draws a closed lid (for the KO pose).
+function drawHead(ctx, def, headY, eyesOpen = true) {
+  // Neck.
+  rect(ctx, 0, headY + 10, 12, 12, def.skin);
+  rect(ctx, 0, headY + 10, 12, 4, shade(def.skin));
+  // Hair behind the headband.
+  if (def.id === 'wulan') {
+    disc(ctx, -2, headY - 4, 15, '#1c1c22');
+    disc(ctx, -8, headY - 16, 8, '#1c1c22'); // bun
+    disc(ctx, -10, headY - 14, 3, def.accent); // hair tie
+  } else {
+    disc(ctx, 0, headY - 6, 15, '#1c1c22'); // short hair cap
+  }
+  // Face.
+  disc(ctx, 6, headY, 16, def.skin);
+  disc(ctx, 12, headY + 6, 6, light(def.skin, 18)); // cheek light
+  // Headband (ikat) with knot and tails.
+  ctx.fillStyle = def.sash;
+  ctx.fillRect(-12, headY - 12, 38, 8);
+  disc(ctx, -12, headY - 8, 5, def.sash);
+  line(ctx, -12, headY - 8, -25, headY + 2, 5, def.sash);
+  line(ctx, -12, headY - 6, -22, headY + 10, 4, def.sash);
+  // Brow, eye, nose, mouth.
+  line(ctx, 9, headY - 8, 18, headY - 9, 2, '#1c1c22');
+  if (eyesOpen) {
+    disc(ctx, 13, headY - 2, 3, '#ffffff');
+    disc(ctx, 14, headY - 2, 1.6, '#14141c');
+  } else {
+    line(ctx, 9, headY - 2, 18, headY - 2, 2, '#1c1c22');
+  }
+  line(ctx, 18, headY + 2, 15, headY + 6, 2, shade(def.skin));
+  line(ctx, 10, headY + 9, 17, headY + 9, 2, '#7a4a30');
+}
+
+// The silat uniform: shirt with collar and shading, diagonal sash with
+// knot and hanging ends, and belt. Drawn between shoulderY and hipY.
+function drawTorso(ctx, def, shoulderY, hipY) {
+  // Shirt body, shaded darker on the far side.
+  const grad = ctx.createLinearGradient(-20, 0, 20, 0);
+  grad.addColorStop(0, shade(def.cloth));
+  grad.addColorStop(0.45, def.cloth);
+  grad.addColorStop(1, light(def.cloth, 12));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-20, shoulderY + 6);
+  ctx.lineTo(20, shoulderY + 6);
+  ctx.lineTo(16, hipY + 6);
+  ctx.lineTo(-16, hipY + 6);
+  ctx.closePath();
+  ctx.fill();
+  // Short sleeves.
+  rect(ctx, -24, shoulderY + 6, 10, 18, shade(def.cloth));
+  rect(ctx, 14, shoulderY + 6, 10, 18, def.cloth);
+  // V-neck collar.
+  ctx.strokeStyle = shade(def.cloth);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-6, shoulderY + 6);
+  ctx.lineTo(6, shoulderY + 20);
+  ctx.lineTo(18, shoulderY + 6);
+  ctx.stroke();
+  // Belt.
+  rect(ctx, -18, hipY - 2, 36, 8, def.sash);
+  rect(ctx, -18, hipY + 6, 36, 2, shade(def.sash));
+  // Sash: diagonal band with a knot at the waist and hanging ends.
+  ctx.strokeStyle = def.sash;
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.moveTo(-18, shoulderY + 12);
+  ctx.lineTo(16, hipY - 2);
+  ctx.stroke();
+  disc(ctx, 2, hipY - 2, 7, def.sash);
+  line(ctx, 2, hipY + 4, -2, hipY + 18, 4, def.sash);
+  line(ctx, 6, hipY + 4, 10, hipY + 16, 4, def.sash);
+}
+
 // ---- the stage -----------------------------------------------------------
 
 function drawStage(ctx, t) {
@@ -48,7 +158,14 @@ function drawStage(ctx, t) {
   }
   ctx.globalAlpha = 1;
 
-  // Moon.
+  // Moon with a soft halo.
+  const halo = ctx.createRadialGradient(1080, 110, 40, 1080, 110, 140);
+  halo.addColorStop(0, 'rgba(247,234,208,0.28)');
+  halo.addColorStop(1, 'rgba(247,234,208,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(1080, 110, 140, 0, Math.PI * 2);
+  ctx.fill();
   disc(ctx, 1080, 110, 52, '#f7ead0');
   disc(ctx, 1062, 98, 10, '#e8d5ae');
   disc(ctx, 1098, 126, 7, '#e8d5ae');
@@ -56,9 +173,32 @@ function drawStage(ctx, t) {
   // Rooftops and stall awnings, left and right.
   drawStall(ctx, 30, 470, 250, '#c94f43', '#f4e8d0');
   drawStall(ctx, 1000, 470, 250, '#2e7d6b', '#f4e8d0');
-  // A food cart in the middle distance.
-  rect(ctx, 560, 520, 160, 14, '#7a4a2b');
-  rect(ctx, 575, 534, 130, 66, '#4a3220');
+  // A food cart in the middle distance, satay grill smoking.
+  rect(ctx, 556, 512, 168, 12, '#8a5a34'); // cart roof
+  rect(ctx, 560, 524, 160, 12, '#7a4a2b');
+  rect(ctx, 575, 536, 130, 64, '#4a3220');
+  rect(ctx, 575, 536, 130, 5, '#ffb020');
+  // Satay sticks on the grill.
+  ctx.strokeStyle = '#e8b64c';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(596 + i * 18, 528);
+    ctx.lineTo(600 + i * 18, 518);
+    ctx.stroke();
+  }
+  // Steam wisps.
+  ctx.strokeStyle = 'rgba(244,232,208,0.5)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(610 + i * 22, 516);
+    ctx.quadraticCurveTo(606 + i * 22, 500, 612 + i * 22, 488 - (i % 2) * 6);
+    ctx.stroke();
+  }
+  // Wheels.
+  disc(ctx, 600, 600, 10, '#241a10');
+  disc(ctx, 680, 600, 10, '#241a10');
   disc(ctx, 640, 505, 26, '#ffb020');
   ctx.fillStyle = '#2b2b33';
   ctx.font = 'bold 15px sans-serif';
@@ -88,6 +228,19 @@ function drawStage(ctx, t) {
     }
   }
 
+  // Crowd silhouettes watching from behind the ring.
+  const crowd = [
+    [270, 566, 11], [320, 560, 12], [380, 568, 10], [470, 562, 12],
+    [800, 564, 11], [900, 560, 12], [960, 568, 10], [1030, 562, 11],
+  ];
+  for (const [cx, cy, cr] of crowd) {
+    disc(ctx, cx, cy, cr, 'rgba(10,12,26,0.5)');
+    ctx.fillStyle = 'rgba(10,12,26,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + cr + 16, cr + 12, 18, 0, Math.PI, 0);
+    ctx.fill();
+  }
+
   // Wooden floor.
   const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, VIEW.h);
   floor.addColorStop(0, '#8a5a34');
@@ -114,19 +267,40 @@ function drawStage(ctx, t) {
 }
 
 function drawStall(ctx, x, y, w, c1, c2) {
-  // Striped awning.
+  // Striped awning with a shaded underside.
   for (let i = 0; i < 6; i++) {
     rect(ctx, x + i * (w / 6), y, w / 6, 26, i % 2 === 0 ? c1 : c2);
   }
   rect(ctx, x, y + 26, w, 8, '#2b2b33');
-  // Stall body and warm light.
+  // Stall posts and body with warm light spilling out.
+  rect(ctx, x + 6, y + 34, 8, 96, '#241a10');
+  rect(ctx, x + w - 14, y + 34, 8, 96, '#241a10');
   rect(ctx, x + 10, y + 34, w - 20, 96, '#3a2a1c');
-  ctx.fillStyle = 'rgba(255, 176, 32, 0.25)';
+  ctx.fillStyle = 'rgba(255, 176, 32, 0.28)';
   ctx.fillRect(x + 10, y + 34, w - 20, 96);
   rect(ctx, x + 10, y + 34, w - 20, 6, '#ffb020');
-  // Paper lanterns hanging from the awning.
-  disc(ctx, x + 30, y + 52, 9, '#ff5a5a');
-  disc(ctx, x + w - 30, y + 52, 9, '#ffb020');
+  // Goods on the counter: jars, fruit, plates.
+  disc(ctx, x + 40, y + 58, 10, '#e8b64c');
+  rect(ctx, x + 62, y + 44, 16, 20, '#7a9e7e');
+  disc(ctx, x + 96, y + 60, 8, '#ff5a5a');
+  disc(ctx, x + 112, y + 60, 8, '#ffb020');
+  disc(ctx, x + 104, y + 50, 8, '#7ac74f');
+  rect(ctx, x + w - 70, y + 46, 22, 18, '#c9a06a');
+  // Paper lanterns with glow, hanging from the awning.
+  for (const [lx, lc] of [[30, '#ff5a5a'], [w - 30, '#ffb020']]) {
+    ctx.globalAlpha = 0.25;
+    disc(ctx, x + lx, y + 56, 18, lc);
+    ctx.globalAlpha = 1;
+    disc(ctx, x + lx, y + 56, 9, lc);
+    ctx.fillStyle = 'rgba(20,20,28,0.6)';
+    ctx.fillRect(x + lx - 9, y + 52, 18, 2);
+    ctx.fillRect(x + lx - 9, y + 60, 18, 2);
+  }
+  // Hanging sign.
+  ctx.fillStyle = '#f4e8d0';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(x < 500 ? 'GORENGAN' : 'ES TEH', x + w / 2, y + 96);
 }
 
 // ---- the fighters --------------------------------------------------------
@@ -183,105 +357,71 @@ function drawFighter(ctx, f, t) {
   ctx.ellipse(0, 4, 46, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Back leg (far side, darker).
+  // Back leg (far side, darker): hip -> knee -> foot.
   const step = f.state === 'walk' ? Math.sin(f.walkPhase / 6) * 16 : 0;
   const tuck = p.jumpTuck;
-  line(ctx, 0, hipY, -14 + step * 0.4, -tuck * 34, 11, shade(def.pants));
-  line(ctx, -14 + step * 0.4, -tuck * 34, -20 + step, 0, 10, shade(def.pants));
-  // Front leg.
+  limb(ctx, 0, hipY, -12 + step * 0.4, -tuck * 30, -20 + step, -2, 12, shade(def.pants));
+  shoe(ctx, -20 + step, -2, shade(def.pants));
+  // Front leg: extended kick, or standing with a walk swing.
   const kickX = p.legReach * 74;
   const kickY = -70 - p.legReach * 46;
   if (p.legReach > 0.05) {
-    line(ctx, 0, hipY, 26, hipY + 34, 12, def.pants);
-    line(ctx, 26, hipY + 34, kickX, kickY, 11, def.pants);
+    limb(ctx, 0, hipY, 26, hipY + 34, kickX, kickY, 12, def.pants);
+    shoe(ctx, kickX, kickY, def.pants);
   } else {
-    line(ctx, 0, hipY, 16 - step * 0.4, -tuck * 30, 12, def.pants);
-    line(ctx, 16 - step * 0.4, -tuck * 30, 22 - step, 0, 11, def.pants);
+    limb(ctx, 0, hipY, 16 - step * 0.4, -tuck * 30, 22 - step, -2, 12, def.pants);
+    shoe(ctx, 22 - step, -2, def.pants);
   }
 
-  // Torso: training shirt with the sash across it.
-  ctx.fillStyle = def.cloth;
-  ctx.beginPath();
-  ctx.moveTo(-20, shoulderY + 6);
-  ctx.lineTo(20, shoulderY + 6);
-  ctx.lineTo(16, hipY + 6);
-  ctx.lineTo(-16, hipY + 6);
-  ctx.closePath();
-  ctx.fill();
-  // Sash: diagonal band.
-  ctx.strokeStyle = def.sash;
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.moveTo(-18, shoulderY + 12);
-  ctx.lineTo(16, hipY - 2);
-  ctx.stroke();
-  // Belt.
-  rect(ctx, -18, hipY - 2, 36, 8, def.sash);
+  // Torso: silat uniform with collar, sash and belt.
+  drawTorso(ctx, def, shoulderY, hipY);
 
-  // Back arm.
-  line(ctx, -4, shoulderY + 8, -26, shoulderY + 44, 10, shade(def.cloth));
-  // Front arm: punch, block, or raised in victory.
+  // Back arm (far side, darker).
+  limb(ctx, -4, shoulderY + 8, -20, shoulderY + 26, -28, shoulderY + 46, 9, shade(def.cloth));
+  fist(ctx, -28, shoulderY + 46, 6, shade(def.skin));
+  // Front arm: punch, block, victory, or guard.
   if (p.armUp > 0) {
-    line(ctx, 4, shoulderY + 8, 26, shoulderY - 46, 10, def.cloth);
-    disc(ctx, 26, shoulderY - 48, 7, def.skin);
+    limb(ctx, 4, shoulderY + 8, 18, shoulderY - 20, 26, shoulderY - 48, 10, def.cloth);
+    fist(ctx, 26, shoulderY - 48, 7, def.skin);
   } else if (p.armReach > 0.05) {
     const reachX = 22 + p.armReach * 62;
     const reachY = shoulderY + 16 - p.armReach * 8;
-    line(ctx, 4, shoulderY + 8, reachX, reachY, 10, def.cloth);
-    disc(ctx, reachX, reachY, 8, def.skin);
+    limb(ctx, 4, shoulderY + 8, 14, shoulderY + 12, reachX, reachY, 10, def.cloth);
+    fist(ctx, reachX, reachY, 8, def.skin);
   } else if (f.state === 'block') {
-    line(ctx, 4, shoulderY + 8, 30, shoulderY + 30, 10, def.cloth);
-    line(ctx, 30, shoulderY + 30, 34, shoulderY - 6, 9, def.cloth);
-    disc(ctx, 34, shoulderY - 8, 7, def.skin);
+    limb(ctx, 4, shoulderY + 8, 28, shoulderY + 28, 34, shoulderY - 6, 9, def.cloth);
+    fist(ctx, 34, shoulderY - 8, 7, def.skin);
   } else {
     const guardBob = Math.sin(t / 20 + f.x) * 3;
-    line(ctx, 4, shoulderY + 8, 24, shoulderY + 30 + guardBob, 10, def.cloth);
-    disc(ctx, 24, shoulderY + 32 + guardBob, 7, def.skin);
+    limb(ctx, 4, shoulderY + 8, 18, shoulderY + 18, 24, shoulderY + 30 + guardBob, 10, def.cloth);
+    fist(ctx, 24, shoulderY + 32 + guardBob, 7, def.skin);
   }
 
-  // Head with headband (ikat) and knot.
-  disc(ctx, 6, headY, 17, def.skin);
-  ctx.fillStyle = def.sash;
-  ctx.fillRect(-12, headY - 12, 38, 8);
-  line(ctx, -12, headY - 8, -24, headY + 2, 5, def.sash);
-  // Wulan's hair bun.
-  if (def.id === 'wulan') disc(ctx, -8, headY - 16, 8, '#1c1c22');
-  // Eye.
-  disc(ctx, 14, headY - 2, 2.5, '#14141c');
+  // Head with headband, hair and face.
+  drawHead(ctx, def, headY);
 
   ctx.restore();
 }
 
 function drawBody(ctx, def, p, t, f, lying) {
-  // The KO pose reuses the same body, drawn rotated by the caller.
+  // The KO pose reuses the same detailed body, drawn rotated by the caller.
   const hipY = -96;
   const shoulderY = -136;
   const headY = -156;
-  line(ctx, 0, hipY, -20, -30, 11, shade(def.pants));
-  line(ctx, -20, -30, -26, 0, 10, shade(def.pants));
-  line(ctx, 0, hipY, 18, -28, 12, def.pants);
-  line(ctx, 18, -28, 24, 0, 11, def.pants);
-  ctx.fillStyle = def.cloth;
-  ctx.beginPath();
-  ctx.moveTo(-20, shoulderY + 6);
-  ctx.lineTo(20, shoulderY + 6);
-  ctx.lineTo(16, hipY + 6);
-  ctx.lineTo(-16, hipY + 6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = def.sash;
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.moveTo(-18, shoulderY + 12);
-  ctx.lineTo(16, hipY - 2);
-  ctx.stroke();
-  line(ctx, -4, shoulderY + 8, -26, shoulderY + 40, 10, shade(def.cloth));
-  line(ctx, 4, shoulderY + 8, 24, shoulderY + 34, 10, def.cloth);
-  disc(ctx, 6, headY, 17, def.skin);
-  ctx.fillStyle = def.sash;
-  ctx.fillRect(-12, headY - 12, 38, 8);
-  if (def.id === 'wulan') disc(ctx, -8, headY - 16, 8, '#1c1c22');
-  disc(ctx, 14, headY - 2, 2.5, '#14141c');
+  // Legs, slightly bent, feet kicked out.
+  limb(ctx, 0, hipY, -12, -30, -26, -4, 12, shade(def.pants));
+  shoe(ctx, -26, -4, shade(def.pants));
+  limb(ctx, 0, hipY, 14, -28, 26, -6, 12, def.pants);
+  shoe(ctx, 26, -6, def.pants);
+  // Torso with sash and belt.
+  drawTorso(ctx, def, shoulderY, hipY);
+  // Arms resting at the sides.
+  limb(ctx, -4, shoulderY + 8, -20, shoulderY + 26, -26, shoulderY + 44, 9, shade(def.cloth));
+  fist(ctx, -26, shoulderY + 44, 6, shade(def.skin));
+  limb(ctx, 4, shoulderY + 8, 18, shoulderY + 24, 24, shoulderY + 42, 9, def.cloth);
+  fist(ctx, 24, shoulderY + 42, 6, def.skin);
+  // Head, eyes closed.
+  drawHead(ctx, def, headY, false);
 }
 
 function shade(hex) {
